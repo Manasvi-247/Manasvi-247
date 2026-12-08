@@ -9,6 +9,8 @@ to the viewer's GitHub theme via <picture> tags.
 import html
 import os
 
+import mc
+
 OUT = os.path.join(os.path.dirname(__file__), "..", "assets")
 
 SANS = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
@@ -183,8 +185,80 @@ def write(name, content):
     print(f"wrote {name} ({os.path.getsize(path)} bytes)")
 
 
+
+# ---- hotbar: the portfolio's #hotbar, with real brand logos ----
+
+# (simple-icons slug, brand colour, name) — most used first
+TECH_STACK = [
+    ("javascript", "#f7df1e", "JavaScript"),
+    ("python",     "#3776ab", "Python"),
+    ("openjdk",    "#ed8b00", "Java"),
+    ("spring",     "#6db33f", "Spring Boot"),
+    ("react",      "#61dafb", "React"),
+    ("nodedotjs",  "#5fa04e", "Node.js"),
+    ("fastapi",    "#009688", "FastAPI"),
+    ("docker",     "#2496ed", "Docker"),
+    ("harbor",     "#60b932", "Harbor"),
+    ("amazonwebservices", "#ff9900", "AWS"),
+]
+
+
+def hotbar(theme_name):
+    n, S = len(TECH_STACK), 52           # .slot is 52px in the portfolio
+    W, H = 830, 104
+    bw = n * S
+    x0, y0 = (W - bw) / 2, 44
+    step = 1.6                           # seconds each slot stays selected
+    dur = n * step
+
+    out = [
+        # #hotbar: rgba(0,0,0,.42) fill, 3px rgba(0,0,0,.55) border, 2px white .28 outline
+        f'<rect x="{x0-5:.0f}" y="{y0-5:.0f}" width="{bw+10:.0f}" height="{S+10}" fill="#ffffff" opacity="0.28"/>',
+        f'<rect x="{x0-3:.0f}" y="{y0-3:.0f}" width="{bw+6:.0f}" height="{S+6}" fill="#000000" opacity="0.55"/>',
+        f'<rect x="{x0:.0f}" y="{y0}" width="{bw}" height="{S}" fill="#1c1c1c"/>',
+    ]
+    for i, (slug, colour, name) in enumerate(TECH_STACK):
+        x = x0 + i * S
+        out.append(f'<rect x="{x:.0f}" y="{y0}" width="{S}" height="{S}" fill="#787878" opacity="0.18"/>')
+        if i < n - 1:
+            out.append(f'<rect x="{x+S-2:.0f}" y="{y0}" width="2" height="{S}" fill="#ffffff" opacity="0.12"/>')
+        k = 30 / 24
+        out.append(
+            f'<g transform="translate({x+11:.0f},{y0+11}) scale({k})">'
+            f'<path d="{mc.BRAND[slug]}" fill="#000" opacity="0.5" transform="translate(1.6,1.6)"/>'
+            f'<path d="{mc.BRAND[slug]}" fill="{colour}"/></g>'
+        )
+
+    # .slot.sel: 3px white outline that steps across the bar
+    xs = ";".join(f"{x0 + i*S - 1:.0f}" for i in range(n))
+    kt = ";".join(f"{i/n:.4f}" for i in range(n))
+    out.append(
+        f'<rect y="{y0-1}" width="{S+2}" height="{S+2}" fill="#ffffff" fill-opacity="0.14" '
+        f'stroke="#ffffff" stroke-width="3" x="{x0-1:.0f}">'
+        f'<animate attributeName="x" values="{xs}" keyTimes="{kt}" calcMode="discrete" '
+        f'dur="{dur:.1f}s" repeatCount="indefinite"/></rect>'
+    )
+
+    # .tip above the selected slot: rgba(16,2,26,.95) with a #3b1a6e border, VT323 white
+    for i, (_, _, name) in enumerate(TECH_STACK):
+        cx = x0 + i * S + S / 2
+        tw = len(name) * 8.5 + 20
+        vals = ";".join("1" if j == i else "0" for j in range(n))
+        out.append(
+            f'<g opacity="{1 if i == 0 else 0}">'
+            f'<animate attributeName="opacity" values="{vals}" keyTimes="{kt}" calcMode="discrete" '
+            f'dur="{dur:.1f}s" repeatCount="indefinite"/>'
+            f'<rect x="{cx-tw/2:.0f}" y="6" width="{tw:.0f}" height="26" fill="#10021a" fill-opacity="0.95" '
+            f'stroke="#3b1a6e" stroke-width="2"/>'
+            + mc.text(cx, 25, html.escape(name), 18, mc.INK, anchor="middle")
+            + "</g>"
+        )
+    return mc.doc(W, H, mc.label(0, 12, "INVENTORY", theme_name) + "".join(out))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     for theme in THEMES:
-        write(f"hero-{theme}.svg", hero(theme))
-        write(f"divider-{theme}.svg", divider(theme))
+        write(f"hero-{theme}.svg",     hero(theme))
+        write(f"divider-{theme}.svg",  divider(theme))
+        write(f"hotbar-{theme}.svg",   hotbar(theme))
